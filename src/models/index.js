@@ -166,6 +166,7 @@ export const SubscriptionPlan = mongoose.model('SubscriptionPlan', planSchema);
 
 const gallerySchema = new mongoose.Schema({
   title: String,
+  event: String,
   description: String,
   imageUrl: String,
   year: String,
