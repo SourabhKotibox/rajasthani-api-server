@@ -307,10 +307,10 @@ export async function testSmtpEmail(req, res) {
       auth: { user: smtp.user, pass: smtp.password },
     });
     const info = await transporter.sendMail({
-      from: `${smtp.fromName || 'Rajasthani Cinema Association'} <${smtp.fromEmail || smtp.user}>`,
+      from: `${smtp.fromName || 'Rajasthan Cine Association'} <${smtp.fromEmail || smtp.user}>`,
       to: smtp.fromEmail || smtp.user,
-      subject: 'Rajasthani Cinema Association SMTP Test',
-      text: 'This is a test email from Rajasthani Cinema Association. Your SMTP settings are working correctly.',
+      subject: 'Rajasthan Cine Association SMTP Test',
+      text: 'This is a test email from Rajasthan Cine Association. Your SMTP settings are working correctly.',
     });
     res.json({ success: true, message: 'Test email sent successfully', messageId: info.messageId });
   } catch (err) {

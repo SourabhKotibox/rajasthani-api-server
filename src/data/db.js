@@ -7,7 +7,7 @@ dotenv.config();
 
 export const connectDB = async () => {
   try {
-    const mongoURI = process.env.MONGO_URI || 'mongodb://127.0.0.1:27017/rajasthani_cinema_association';
+    const mongoURI = process.env.MONGO_URI || 'mongodb+srv://manch24com_db_user:v0XWiWz5ctdYk0QN@cluster0.igsiwha.mongodb.net/?appName=Cluster0';
     await mongoose.connect(mongoURI);
     console.log(`MongoDB Connected to ${mongoURI}`);
     await seedDatabase();
@@ -252,7 +252,7 @@ const seedDatabase = async () => {
       await Settings.create({
         type: 'global',
         branding: {
-          platformName: 'Rajasthani Cinema Association',
+          platformName: 'Rajasthan Cine Association',
           tagline: 'Cinema Association',
           logoUrl: '',
           faviconUrl: '',
@@ -269,7 +269,7 @@ const seedDatabase = async () => {
           user: '',
           password: '',
           fromEmail: 'admin@rajasthaniacinema.org',
-          fromName: 'Rajasthani Cinema Association'
+          fromName: 'Rajasthan Cine Association'
         },
         pages: {
           home: {
@@ -292,7 +292,7 @@ const seedDatabase = async () => {
             },
             featured: {
               visible: true,
-              eyebrow: 'Rajasthani Cinema Association Verified',
+              eyebrow: 'Rajasthan Cine Association Verified',
               title: 'Featured Talent',
               viewAllText: 'View all talent'
             },
@@ -318,7 +318,7 @@ const seedDatabase = async () => {
             cta: {
               visible: true,
               title: 'Ready to get discovered?',
-              subtitle: 'Join thousands of verified Rajasthani entertainment professionals on Rajasthani Cinema Association.',
+              subtitle: 'Join thousands of verified Rajasthani entertainment professionals on Rajasthan Cine Association.',
               ctaText: 'Join as Talent',
               ctaLink: '/register',
               secondaryCtaText: 'Browse Talent'
@@ -326,13 +326,13 @@ const seedDatabase = async () => {
             howItWorks: {
               visible: true,
               eyebrow: 'Simple process',
-              title: 'How Rajasthani Cinema Association Works',
+              title: 'How Rajasthan Cine Association Works',
               step1Title: 'Register & Build Your ID',
               step1Desc: 'Sign up as a talent professional, fill out your profile, and build your structured portfolio of credits.',
               step2Title: 'Subscribe to Go Live',
-              step2Desc: "Choose a plan that fits your career stage. Once active, Rajasthani Cinema Association's team reviews and can feature your profile.",
+              step2Desc: "Choose a plan that fits your career stage. Once active, Rajasthan Cine Association's team reviews and can feature your profile.",
               step3Title: 'Get Discovered',
-              step3Desc: 'Industry professionals browse featured talent and submit inquiries through Rajasthani Cinema Association — who mediates every introduction.',
+              step3Desc: 'Industry professionals browse featured talent and submit inquiries through Rajasthan Cine Association — who mediates every introduction.',
               step4Title: 'Apply to Casting',
               step4Desc: 'Browse open casting calls and apply with your portfolio auto-attached. Only a small fee per application.',
               trustPoint1: 'Admin-mediated introductions',
@@ -344,16 +344,16 @@ const seedDatabase = async () => {
           about: {
             hero: {
               visible: true,
-              eyebrow: 'About Rajasthani Cinema Association',
+              eyebrow: 'About Rajasthan Cine Association',
               title: 'The Professional Home for Indian Entertainment Talent.',
-              subtitle: 'Talent builds structured portfolios — movies, TV series, music videos, and short dramas — as credits, not video uploads. Industry discovers featured profiles and inquires through Rajasthani Cinema Association.',
+              subtitle: 'Talent builds structured portfolios — movies, TV series, music videos, and short dramas — as credits, not video uploads. Industry discovers featured profiles and inquires through Rajasthan Cine Association.',
               primaryCtaText: 'Browse Talent',
               secondaryCtaText: 'Join as Talent'
             },
             mission: {
               visible: true,
               title: 'Our Mission',
-              body: 'Rajasthani Cinema Association was founded to give Indian entertainment professionals a credible, structured home. We believe every actor, director, and creative deserves a professional identity — one that speaks to the industry before they even walk into an audition room.'
+              body: 'Rajasthan Cine Association was founded to give Indian entertainment professionals a credible, structured home. We believe every actor, director, and creative deserves a professional identity — one that speaks to the industry before they even walk into an audition room.'
             },
             workTypes: {
               visible: true,
@@ -363,15 +363,15 @@ const seedDatabase = async () => {
             values: {
               visible: true,
               eyebrow: 'What we offer',
-              title: 'Why Rajasthani Cinema Association?',
+              title: 'Why Rajasthan Cine Association?',
               val1Title: 'Structured Portfolios',
               val1Desc: 'List your credits — movies, TV, music videos, short dramas — as structured details, not video uploads. No hosting required.',
               val2Title: 'Admin-Mediated Introductions',
-              val2Desc: "Rajasthani Cinema Association's team personally reviews every inquiry from industry. Your contact details are never publicly exposed — shared only at your discretion.",
+              val2Desc: "Rajasthan Cine Association's team personally reviews every inquiry from industry. Your contact details are never publicly exposed — shared only at your discretion.",
               val3Title: 'Real Casting Opportunities',
-              val3Desc: 'Browse open roles for productions posted directly through Rajasthani Cinema Association. Apply with your portfolio auto-attached.',
+              val3Desc: 'Browse open roles for productions posted directly through Rajasthan Cine Association. Apply with your portfolio auto-attached.',
               val4Title: 'Curated Visibility',
-              val4Desc: "Rajasthani Cinema Association's editorial team hand-picks which profiles appear publicly. Quality over quantity — industry knows every featured profile is vetted."
+              val4Desc: "Rajasthan Cine Association's editorial team hand-picks which profiles appear publicly. Quality over quantity — industry knows every featured profile is vetted."
             }
           },
           contact: {
@@ -379,7 +379,7 @@ const seedDatabase = async () => {
               visible: true,
               eyebrow: "We'd love to hear from you.",
               title: 'Get in Touch',
-              subtitle: 'Whether you\'re an industry professional looking to connect with talent, a journalist covering the Indian film scene, or a production house wanting to post casting calls — Rajasthani Cinema Association is here to help.'
+              subtitle: 'Whether you\'re an industry professional looking to connect with talent, a journalist covering the Indian film scene, or a production house wanting to post casting calls — Rajasthan Cine Association is here to help.'
             },
             info: {
               visible: true,
@@ -389,7 +389,7 @@ const seedDatabase = async () => {
               address: 'Jaipur, Rajasthan · India',
               phoneLabel: 'Phone',
               phone: '+91 98765 43210',
-              noteText: 'Looking to reach a specific talent? Visit their profile page and click the "Contact / Inquire" button. Rajasthani Cinema Association mediates all introductions.'
+              noteText: 'Looking to reach a specific talent? Visit their profile page and click the "Contact / Inquire" button. Rajasthan Cine Association mediates all introductions.'
             },
             form: {
               visible: true,
@@ -415,13 +415,13 @@ const seedDatabase = async () => {
             auth: {
               visible: true,
               loginLabel: 'Log in',
-              joinLabel: 'Join Rajasthani Cinema Association'
+              joinLabel: 'Join Rajasthan Cine Association'
             }
           },
           footer: {
             ticker: {
               visible: true,
-              text: 'Movies, TV Series, Music Videos, Short Dramas, Actors, Directors, Cinematographers, Editors, Writers, Producers, Rajasthani Talent, Casting Calls, Rajasthani Cinema Association Platform'
+              text: 'Movies, TV Series, Music Videos, Short Dramas, Actors, Directors, Cinematographers, Editors, Writers, Producers, Rajasthani Talent, Casting Calls, Rajasthan Cine Association Platform'
             },
             brand: {
               visible: true,
@@ -462,8 +462,9 @@ const forceUpdateAdmin = async () => {
 
     const settings = await Settings.findOne({ type: 'global' });
     if (settings) {
+      const validNames = ['Rajasthan Cine Association', 'The Rajasthan Cine Association'];
       const needsUpdate = 
-        settings.branding?.platformName !== 'Rajasthani Cinema Association' ||
+        !validNames.includes(settings.branding?.platformName) ||
         settings.branding?.primaryColor !== '#FA931A' ||
         settings.branding?.accentColor !== '#FDD9AB';
 
@@ -471,22 +472,11 @@ const forceUpdateAdmin = async () => {
         await Settings.updateOne(
           { type: 'global' },
           { $set: { 
-            'branding.platformName': 'Rajasthani Cinema Association',
-            'branding.tagline': 'Cinema Association',
+            'branding.platformName': settings.branding?.platformName && validNames.includes(settings.branding.platformName) ? settings.branding.platformName : 'The Rajasthan Cine Association',
+            'branding.tagline': settings.branding?.tagline || 'आपणी बोली, आपणां लोग',
             'branding.primaryColor': '#FA931A',
             'branding.accentColor': '#FDD9AB',
-            'branding.logoUrl': '',
-            'branding.faviconUrl': '',
             'branding.logoShape': 'rounded',
-            'pages.about.hero.title': 'The Professional Home for Indian Entertainment Talent.',
-            'pages.about.hero.eyebrow': 'About Rajasthani Cinema Association',
-            'pages.about.mission.body': 'Rajasthani Cinema Association was founded to give Indian entertainment professionals a credible, structured home. We believe every actor, director, and creative deserves a professional identity — one that speaks to the industry before they even walk into an audition room.',
-            'pages.contact.info.address': 'Jaipur, Rajasthan · India',
-            'pages.contact.info.email': 'info@rajasthaniacinema.org',
-            'pages.navbar.auth.joinLabel': 'Join Rajasthani Cinema Association',
-            'pages.footer.brand.subtitle': 'Professional home for Rajasthani entertainment talent — movies, TV, music videos, and short dramas.',
-            'smtp.fromEmail': 'admin@rajasthaniacinema.org',
-            'smtp.fromName': 'Rajasthani Cinema Association'
           }}
         );
         console.log('Settings updated to new branding.');

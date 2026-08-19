@@ -203,7 +203,7 @@ async function seedSettings() {
   const settings = await Settings.create({
     type: 'global',
     branding: {
-      platformName: 'Rajasthani Cinema Association',
+      platformName: 'Rajasthan Cine Association',
       tagline: 'Cinema Association',
       logoUrl: '',
       faviconUrl: '',
@@ -224,7 +224,7 @@ async function seedSettings() {
       user: '',
       password: '',
       fromEmail: 'admin@rajasthaniacinema.org',
-      fromName: 'Rajasthani Cinema Association'
+      fromName: 'Rajasthan Cine Association'
     },
     banners: {
       homepageHero: {

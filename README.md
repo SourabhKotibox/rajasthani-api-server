@@ -1,4 +1,4 @@
-# Rajasthani Cinema Association Backend (Express)
+# Rajasthan Cine Association Backend (Express)
 
 Local in-memory API — no database required.
 

@@ -21,6 +21,6 @@ app.use((err, _req, res, _next) => {
 
 connectDB().then(() => {
   app.listen(PORT, () => {
-    console.log(`Rajasthani Cinema Association API running at http://localhost:${PORT}/api`);
+    console.log(`Rajasthan Cine Association API running at http://localhost:${PORT}/api`);
   });
 });
