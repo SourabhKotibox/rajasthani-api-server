@@ -25,6 +25,7 @@ async function wipeAll() {
     email: 'admin@rajasthaniacinema.org',
     fullName: 'RCA Admin',
     role: 'admin',
+    accountStatus: 'active',
     password: bcrypt.hashSync('password123', 10)
   });
   console.log('Admin created: RCA Admin (admin@rajasthaniacinema.org / password123)');
@@ -63,6 +64,7 @@ async function wipeAll() {
       email: sampleEmails[i],
       fullName: sampleNames[i],
       role: i === 0 ? 'admin' : 'talent',
+      accountStatus: i < 5 ? 'active' : 'pending',
       password: bcrypt.hashSync('password123', 10)
     });
     talentUsers.push(user);

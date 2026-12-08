@@ -44,6 +44,7 @@ async function seedUsers() {
       email: sampleEmails[i],
       fullName: sampleNames[i],
       role: i === 0 ? 'admin' : 'talent',
+      accountStatus: i < 5 ? 'active' : 'pending',
       password: bcrypt.hashSync('password123', 10),
     });
     users.push(user);

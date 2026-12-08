@@ -103,6 +103,7 @@ async function seedUsers() {
     email: 'admin@rajasthaniacinema.org',
     fullName: 'RCA Admin',
     role: 'admin',
+    accountStatus: 'active',
     password: bcrypt.hashSync('password123', 10)
   }));
 
@@ -112,6 +113,7 @@ async function seedUsers() {
       email: talentEmails[i],
       fullName: talentNames[i],
       role: 'talent',
+      accountStatus: i < 6 ? 'active' : 'pending',
       password: bcrypt.hashSync('password123', 10)
     }));
   }

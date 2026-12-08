@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
 import dotenv from 'dotenv';
 import { User, Profile, Portfolio, CastingCall, Application, Inquiry, Notification, Message, SubscriptionPlan, Settings, Event } from '../models/index.js';
+import { backfillAccountStatuses } from '../services/approval.js';
 
 dotenv.config();
 
@@ -9,8 +10,9 @@ export const connectDB = async () => {
   try {
     const mongoURI = process.env.MONGO_URI || 'mongodb+srv://manch24com_db_user:v0XWiWz5ctdYk0QN@cluster0.igsiwha.mongodb.net/?appName=Cluster0';
     await mongoose.connect(mongoURI);
-    console.log(`MongoDB Connected to ${mongoURI}`);
+    console.log('MongoDB Connected');
     await seedDatabase();
+    await backfillAccountStatuses();
     await forceUpdateAdmin();
   } catch (error) {
     console.error('MongoDB connection error:', error);
@@ -28,6 +30,7 @@ const seedDatabase = async () => {
         email: 'admin@rajasthaniacinema.org',
         fullName: 'RCA Admin',
         role: 'admin',
+        accountStatus: 'active',
         password: bcrypt.hashSync('password123', 10)
       });
 
@@ -35,6 +38,7 @@ const seedDatabase = async () => {
         email: 'amara@example.com',
         fullName: 'Amara Okello',
         role: 'talent',
+        accountStatus: 'active',
         password: bcrypt.hashSync('password123', 10)
       });
       
@@ -42,6 +46,15 @@ const seedDatabase = async () => {
         email: 'james@example.com',
         fullName: 'James Mwangi',
         role: 'talent',
+        accountStatus: 'active',
+        password: bcrypt.hashSync('password123', 10)
+      });
+
+      const pendingTalent = await User.create({
+        email: 'pending@example.com',
+        fullName: 'Pending Applicant',
+        role: 'talent',
+        accountStatus: 'pending',
         password: bcrypt.hashSync('password123', 10)
       });
 
@@ -73,6 +86,29 @@ const seedDatabase = async () => {
         languages: ['English', 'Luganda'],
         status: 'approved',
         isFeatured: true
+      });
+
+      const pendingProfile = await Profile.create({
+        userId: pendingTalent._id,
+        displayName: 'Pending Applicant',
+        location: 'Jaipur, Rajasthan',
+        bio: 'Seeded registration that is still waiting for admin approval.',
+        categories: ['Actor'],
+        status: 'pending',
+        isFeatured: false
+      });
+
+      await Portfolio.create({
+        profileId: pendingProfile._id,
+        projectTitle: 'Unapproved Credit',
+        projectType: 'movies',
+        role: 'Lead Actor',
+        productionHouse: 'Rajasthani Studios',
+        releaseYear: 2024,
+        description: 'This credit belongs to a profile that has not been approved.',
+        platform: 'Festival',
+        imageUrl: 'https://images.unsplash.com/photo-1485846234645-a62644f84728?w=800&auto=format&fit=crop',
+        visible: true
       });
 
       await Portfolio.create({
@@ -490,11 +526,13 @@ const forceUpdateAdmin = async () => {
 };
 
 export const publicUser = (user) => {
+  const accountStatus = user.role === 'admin' ? 'active' : (user.accountStatus || 'pending');
   return {
     id: user._id,
     email: user.email,
     fullName: user.fullName,
     role: user.role,
-    planId: user.planId
+    planId: user.planId,
+    accountStatus,
   };
 };

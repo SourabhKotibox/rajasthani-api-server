@@ -1,5 +1,22 @@
 import { User, Profile, Portfolio, Application } from '../models/index.js';
 import { publicUser } from '../data/db.js';
+import { PROFILE_STATUSES, syncUserAccountStatus, statusToAccount, TALENT_WRITE_FORBIDDEN_MESSAGE } from '../services/approval.js';
+
+function withId(doc) {
+  if (!doc) return null;
+  return { ...doc, id: doc._id, accountStatus: doc.userId ? statusToAccount(doc.status) : undefined };
+}
+
+function rejectTalentWrite(user, res) {
+  if (!user || user.role !== 'admin') {
+    res.status(403).json({
+      error: TALENT_WRITE_FORBIDDEN_MESSAGE,
+      code: 'talent_write_forbidden',
+    });
+    return true;
+  }
+  return false;
+}
 
 export async function listUsers(_req, res) {
   try {
@@ -45,7 +62,12 @@ export async function listProfiles(req, res) {
   try {
     const query = {};
     if (req.query.featured === 'true') query.isFeatured = true;
-    if (req.query.status) query.status = req.query.status;
+    const isAdmin = req.user?.role === 'admin';
+    if (isAdmin) {
+      if (req.query.status) query.status = req.query.status;
+    } else {
+      query.status = 'approved';
+    }
     if (req.query.q) {
       const q = String(req.query.q);
       query.$or = [
@@ -55,20 +77,9 @@ export async function listProfiles(req, res) {
         { skills: { $regex: q, $options: 'i' } }
       ];
     }
-    const user = req.user;
-    if (user?.role !== 'admin') {
-      if (!user) {
-        query.status = 'approved';
-      } else {
-        query.$or = [{ status: 'approved' }, { userId: user.id }];
-      }
-    }
-    
-    // Fallback: If original array relied on the `id` being identical to `userId` for simplicity,
-    // let's just make sure we populate or format as needed. Mongoose returns `_id`.
+
     const profiles = await Profile.find(query).lean();
-    // Convert _id to id for frontend
-    const mapped = profiles.map(p => ({ ...p, id: p._id }));
+    const mapped = profiles.map((p) => withId(p));
     res.json(mapped);
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
@@ -80,14 +91,14 @@ export async function getProfile(req, res) {
     const profile = await Profile.findById(req.params.id).lean();
     if (!profile) return res.status(404).json({ error: 'Profile not found' });
     const user = req.user;
-    
-    if (user?.role !== 'admin' && profile.status !== 'approved' && String(profile.userId) !== String(user?.id)) {
-      return res.status(403).json({ error: 'Forbidden' });
+
+    if (user?.role !== 'admin' && profile.status !== 'approved') {
+      return res.status(404).json({ error: 'Profile not found' });
     }
     const portfolio = await Portfolio.find({ profileId: profile._id }).lean();
     const mappedPortfolio = portfolio.map(p => ({ ...p, id: p._id }));
-    
-    res.json({ ...profile, id: profile._id, portfolio: mappedPortfolio });
+
+    res.json({ ...withId(profile), portfolio: mappedPortfolio });
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
@@ -95,27 +106,34 @@ export async function getProfile(req, res) {
 
 export async function upsertProfile(req, res) {
   try {
-    const payload = { ...req.body };
     const user = req.user;
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
-    
-    let profileId = req.params.id;
-    if (user.role !== 'admin') {
-      // Find the profile belonging to this user
-      const existing = await Profile.findOne({ userId: user.id });
-      if (existing) profileId = existing._id;
-      payload.userId = user.id;
-    }
+    if (rejectTalentWrite(user, res)) return;
 
+    const payload = { ...req.body };
+    delete payload.id;
+    delete payload._id;
+    delete payload.portfolio;
+    delete payload.accountStatus;
+    if (payload.status && !PROFILE_STATUSES.includes(payload.status)) {
+      return res.status(400).json({ error: 'status must be pending, approved, or rejected' });
+    }
+    if (payload.status && payload.status !== 'approved') payload.isFeatured = false;
+
+    let profileId = req.params.id;
     if (profileId) {
       const updated = await Profile.findByIdAndUpdate(profileId, payload, { new: true }).lean();
-      return res.json({ ...updated, id: updated._id });
-    } else {
-      payload.userId = user.id;
-      const created = await Profile.create(payload);
-      const plain = created.toObject();
-      return res.status(201).json({ ...plain, id: plain._id });
+      if (!updated) return res.status(404).json({ error: 'Profile not found' });
+      if (payload.status) await syncUserAccountStatus(updated.userId, updated.status);
+      return res.json(withId(updated));
     }
+
+    if (!payload.status) payload.status = 'pending';
+    if (payload.status !== 'approved') payload.isFeatured = false;
+    const created = await Profile.create(payload);
+    const plain = created.toObject();
+    if (plain.status) await syncUserAccountStatus(plain.userId, plain.status);
+    return res.status(201).json(withId(plain));
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
@@ -123,13 +141,22 @@ export async function upsertProfile(req, res) {
 
 export async function setProfileStatus(req, res) {
   try {
+    if (req.body.status && !PROFILE_STATUSES.includes(req.body.status)) {
+      return res.status(400).json({ error: 'status must be pending, approved, or rejected' });
+    }
+
+    const existing = await Profile.findById(req.params.id).select('status userId').lean();
+    if (!existing) return res.status(404).json({ error: 'Profile not found' });
+
     const update = {};
     if (req.body.status) update.status = req.body.status;
     if (typeof req.body.isFeatured === 'boolean') update.isFeatured = req.body.isFeatured;
-    
+    const nextStatus = update.status || existing.status;
+    if (nextStatus !== 'approved') update.isFeatured = false;
+
     const profile = await Profile.findByIdAndUpdate(req.params.id, update, { new: true }).lean();
-    if (!profile) return res.status(404).json({ error: 'Profile not found' });
-    res.json({ ...profile, id: profile._id });
+    await syncUserAccountStatus(profile.userId, profile.status);
+    res.json(withId(profile));
   } catch (err) {
     res.status(500).json({ error: 'Server error' });
   }
@@ -140,13 +167,10 @@ export async function deleteProfile(req, res) {
     const id = req.params.id;
     const user = req.user;
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
-    
+    if (rejectTalentWrite(user, res)) return;
+
     const profile = await Profile.findById(id);
     if (!profile) return res.status(404).json({ error: 'Profile not found' });
-    
-    if (user.role !== 'admin' && String(profile.userId) !== String(user.id)) {
-      return res.status(403).json({ error: 'Forbidden' });
-    }
     
     await Portfolio.deleteMany({ profileId: id });
     await Profile.findByIdAndDelete(id);
