@@ -7,7 +7,9 @@ import * as misc from '../controllers/miscController.js';
 import * as payment from '../controllers/paymentController.js';
 import * as event from '../controllers/eventController.js';
 import * as membership from '../controllers/membershipController.js';
-import { requireAuth, requireRole, optionalAuth } from '../middleware/auth.js';
+import * as profileEdits from '../controllers/profileEditsController.js';
+import { requireAuth, requireRole, requireAdminContent, rejectTalent, rejectTalentUpload, blockTalentToken, optionalAuth } from '../middleware/auth.js';
+import { TALENT_UPLOAD_MESSAGE } from '../services/approval.js';
 import { upload } from '../middleware/upload.js';
 
 const router = Router();
@@ -15,7 +17,7 @@ const router = Router();
 router.get('/memberships/public', membership.listPublicMemberships);
 router.get('/memberships/me', requireAuth, membership.getMyMembership);
 router.get('/memberships', requireAuth, requireRole('admin'), membership.listMemberships);
-router.post('/memberships', optionalAuth, membership.createMembership);
+router.post('/memberships', optionalAuth, blockTalentToken(), membership.createMembership);
 router.get('/memberships/:id', membership.getMembership);
 router.put('/memberships/:id', requireAuth, requireRole('admin'), membership.updateMembership);
 
@@ -31,7 +33,7 @@ router.post('/auth/login', auth.login);
 router.post('/auth/register', upload.single('file'), auth.register);
 router.get('/auth/me', requireAuth, auth.me);
 
-router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
+router.post('/upload', requireAuth, rejectTalentUpload, upload.single('file'), (req, res) => {
   const file = req.file;
   if (!file) return res.status(400).json({ error: 'file is required' });
   return res.json({
@@ -44,7 +46,7 @@ router.post('/upload', requireAuth, upload.single('file'), (req, res) => {
 });
 
 // Public upload — used during guest casting application (photo before account creation)
-router.post('/upload-public', upload.single('file'), (req, res) => {
+router.post('/upload-public', blockTalentToken(TALENT_UPLOAD_MESSAGE, 'talent_upload_forbidden'), upload.single('file'), (req, res) => {
   const file = req.file;
   if (!file) return res.status(400).json({ error: 'file is required' });
   return res.json({ url: `/api/uploads/${file.filename}` });
@@ -54,17 +56,24 @@ router.get('/users', requireAuth, requireRole('admin'), profiles.listUsers);
 router.patch('/users/:id/role', requireAuth, requireRole('admin'), profiles.updateUserRole);
 router.delete('/users/:id', requireAuth, requireRole('admin'), profiles.deleteUser);
 
+router.get('/profiles/me', requireAuth, profileEdits.getMine);
+router.put('/profiles/me', requireAuth, profileEdits.submitMine);
+router.get('/profile-edits', requireAuth, requireRole('admin'), profileEdits.listEdits);
+router.get('/profile-edits/:id', requireAuth, requireRole('admin'), profileEdits.getEdit);
+router.post('/profile-edits/:id/approve', requireAuth, requireRole('admin'), profileEdits.approveEdit);
+router.post('/profile-edits/:id/reject', requireAuth, requireRole('admin'), profileEdits.rejectEdit);
+
 router.get('/profiles', profiles.listProfiles);
 router.get('/profiles/:id', profiles.getProfile);
-router.post('/profiles', requireAuth, profiles.upsertProfile);
-router.put('/profiles/:id', requireAuth, profiles.upsertProfile);
+router.post('/profiles', requireAuth, requireAdminContent, profiles.upsertProfile);
+router.put('/profiles/:id', requireAuth, requireAdminContent, profiles.upsertProfile);
 router.patch('/profiles/:id/status', requireAuth, requireRole('admin'), profiles.setProfileStatus);
-router.delete('/profiles/:id', requireAuth, profiles.deleteProfile);
+router.delete('/profiles/:id', requireAuth, requireAdminContent, profiles.deleteProfile);
 
 router.get('/portfolio', portfolio.listPortfolio);
-router.post('/portfolio', requireAuth, portfolio.createPortfolio);
-router.put('/portfolio/:id', requireAuth, portfolio.updatePortfolio);
-router.delete('/portfolio/:id', requireAuth, portfolio.deletePortfolio);
+router.post('/portfolio', requireAuth, requireAdminContent, portfolio.createPortfolio);
+router.put('/portfolio/:id', requireAuth, requireAdminContent, portfolio.updatePortfolio);
+router.delete('/portfolio/:id', requireAuth, requireAdminContent, portfolio.deletePortfolio);
 
 router.get('/casting', casting.listCasting);
 router.get('/casting/:id', casting.getCasting);
@@ -72,8 +81,8 @@ router.post('/casting', requireAuth, requireRole('admin'), casting.createCasting
 router.put('/casting/:id', requireAuth, requireRole('admin'), casting.updateCasting);
 router.delete('/casting/:id', requireAuth, requireRole('admin'), casting.deleteCasting);
 
-router.get('/applications', requireAuth, casting.listApplications);
-router.post('/applications', requireAuth, casting.applyCasting);
+router.get('/applications', requireAuth, rejectTalent, casting.listApplications);
+router.post('/applications', requireAuth, rejectTalent, casting.applyCasting);
 router.patch('/applications/:id', requireAuth, requireRole('admin'), casting.updateApplication);
 router.delete('/applications/:id', requireAuth, requireRole('admin'), casting.deleteApplication);
 
@@ -91,14 +100,14 @@ router.get('/pages', misc.getPages);
 router.put('/pages/:page/:section', requireAuth, requireRole('admin'), misc.updatePageSection);
 router.patch('/pages/:page/:section/visibility', requireAuth, requireRole('admin'), misc.togglePageSection);
 
-router.get('/notifications', requireAuth, misc.listNotifications);
+router.get('/notifications', requireAuth, rejectTalent, misc.listNotifications);
 router.post('/notifications', requireAuth, requireRole('admin'), misc.createNotification);
-router.patch('/notifications/:id/read', requireAuth, misc.markNotificationRead);
+router.patch('/notifications/:id/read', requireAuth, rejectTalent, misc.markNotificationRead);
 router.delete('/notifications/:id', requireAuth, requireRole('admin'), misc.deleteNotification);
 
-router.get('/messages', requireAuth, misc.listMessages);
+router.get('/messages', requireAuth, rejectTalent, misc.listMessages);
 router.post('/messages', requireAuth, requireRole('admin'), misc.createMessage);
-router.patch('/messages/:id/read', requireAuth, misc.markMessageRead);
+router.patch('/messages/:id/read', requireAuth, rejectTalent, misc.markMessageRead);
 router.delete('/messages/:id', requireAuth, requireRole('admin'), misc.deleteMessage);
 
 router.get('/branding', misc.getBranding);
@@ -135,14 +144,14 @@ router.get('/settings/razorpay-key', async (req, res) => {
 });
 
 // Payment routes
-router.post('/payments/create-order', payment.createOrder);
-router.post('/payments/verify', payment.verifyPayment);
+router.post('/payments/create-order', blockTalentToken(), payment.createOrder);
+router.post('/payments/verify', blockTalentToken(), payment.verifyPayment);
 
 // Subscription
-router.post('/subscription/subscribe', requireAuth, misc.subscribeToPlan);
+router.post('/subscription/subscribe', requireAuth, rejectTalent, misc.subscribeToPlan);
 
-// Public casting application (no auth required — registers user in one go)
-router.post('/apply-public', optionalAuth, upload.single('photo'), payment.publicApply);
+// Public casting application. Existing talent accounts are rejected in the controller.
+router.post('/apply-public', optionalAuth, blockTalentToken(), upload.single('photo'), payment.publicApply);
 
 // Testimonials
 router.get('/testimonials', misc.listTestimonials);

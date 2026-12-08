@@ -2,8 +2,12 @@ import Razorpay from 'razorpay';
 import crypto from 'crypto';
 import { Settings, User, Profile, CastingCall, Application } from '../models/index.js';
 import bcrypt from 'bcryptjs';
-import { signToken } from '../middleware/auth.js';
 import { publicUser } from '../data/db.js';
+import { PENDING_APPROVAL_MESSAGE, TALENT_FEATURE_MESSAGE } from '../services/approval.js';
+
+function escapeRegex(value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
 
 async function getRazorpayInstance() {
   const settings = await Settings.findOne({ type: 'global' }).lean();
@@ -65,6 +69,15 @@ export async function verifyPayment(req, res) {
     if (membershipId) {
       const { Membership } = await import('../models/index.js');
       const membership = await Membership.findById(membershipId);
+      if (membership?.userId) {
+        const owner = await User.findById(membership.userId).select('role');
+        if (owner?.role === 'talent') {
+          return res.status(403).json({
+            error: TALENT_FEATURE_MESSAGE,
+            code: 'talent_feature_unavailable',
+          });
+        }
+      }
       if (membership) {
         membership.status = 'paid';
         membership.paymentId = razorpay_payment_id;
@@ -81,21 +94,17 @@ export async function verifyPayment(req, res) {
 }
 
 // POST /api/apply-public
-// Full self-contained public application: registers user + creates profile + submits application
+// Records a casting/event application. New accounts stay pending and are not logged in.
+// Profile and portfolio documents are never updated from this path.
 export async function publicApply(req, res) {
   try {
     const {
-      // Step 1 — applicant details
-      name, email, phone,
+      name, email,
       roleAppliedFor, availability, coverNote,
       castingCallId,
-      // Step 2 — account payment
       accountPaymentId,
-      // Step 3 — account creation
       password,
-      // Step 4 — file URLs (already uploaded via /api/upload)
-      photoUrl, portfolioUrls,
-      // Step 5 — application payment (if applicable)
+      photoUrl,
       applicationPaymentId,
     } = req.body;
 
@@ -106,49 +115,37 @@ export async function publicApply(req, res) {
     const call = await CastingCall.findById(castingCallId);
     if (!call) return res.status(404).json({ error: 'Casting call not found' });
 
-    // --- Upsert user ---
-    let user = await User.findOne({ email: email.toLowerCase().trim() });
-    let isNew = false;
+    const normalized = String(email).trim().toLowerCase();
+    let user = await User.findOne({ email: normalized });
     if (!user) {
-      if (!password) return res.status(400).json({ error: 'Password required to create account' });
-      user = await User.create({
-        email: email.toLowerCase().trim(),
-        fullName: name,
-        role: 'talent',
-        password: bcrypt.hashSync(password, 10),
-      });
-      isNew = true;
+      user = await User.findOne({ email: { $regex: `^${escapeRegex(normalized)}$`, $options: 'i' } });
     }
 
-    // --- Upsert profile ---
-    let profile = await Profile.findOne({ userId: user._id });
-    if (!profile) {
-      profile = await Profile.create({
-        userId: user._id,
-        displayName: name,
-        photoUrl: photoUrl || '',
-        categories: [],
-        status: 'pending',
-        isFeatured: false,
-      });
-    } else if (photoUrl) {
-      await Profile.updateOne({ _id: profile._id }, { photoUrl });
-    }
-
-    // --- Check duplicate application ---
-    const existing = await Application.findOne({ castingCallId, userId: user._id });
-    if (existing) {
-      const token = signToken(user);
-      return res.status(200).json({
-        duplicate: true,
-        application: { ...existing.toObject(), id: existing._id },
-        token,
-        user: publicUser(user),
-        isNew,
+    if (user) {
+      return res.status(403).json({
+        error: user.role === 'admin'
+          ? 'Admin accounts cannot apply through the public form'
+          : TALENT_FEATURE_MESSAGE,
+        code: user.role === 'admin' ? 'admin_apply_forbidden' : 'talent_feature_unavailable',
       });
     }
+    if (!password) return res.status(400).json({ error: 'Password required to create account' });
 
-    // --- Create application ---
+    user = await User.create({
+      email: normalized,
+      fullName: name,
+      role: 'talent',
+      accountStatus: 'pending',
+      password: bcrypt.hashSync(String(password), 10),
+    });
+    const profile = await Profile.create({
+      userId: user._id,
+      displayName: name,
+      categories: [],
+      status: 'pending',
+      isFeatured: false,
+    });
+
     const app = await Application.create({
       castingCallId,
       userId: user._id,
@@ -157,17 +154,19 @@ export async function publicApply(req, res) {
       coverNote: coverNote || '',
       accountPaymentId: accountPaymentId || null,
       applicationPaymentId: applicationPaymentId || null,
-      paymentId: accountPaymentId || applicationPaymentId || null, // Legacy field
+      paymentId: accountPaymentId || applicationPaymentId || null,
+      photoUrl: photoUrl || '',
       status: 'submitted',
     });
 
-    const token = signToken(user);
     return res.status(201).json({
       application: { ...app.toObject(), id: app._id },
-      token,
       user: publicUser(user),
-      isNew,
+      isNew: true,
+      accountStatus: 'pending',
+      pendingApproval: true,
       profileId: profile._id,
+      message: `${PENDING_APPROVAL_MESSAGE}. Your profile is not live and you cannot sign in yet.`,
     });
   } catch (err) {
     console.error('publicApply error:', err);

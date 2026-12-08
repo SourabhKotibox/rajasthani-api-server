@@ -1,4 +1,5 @@
-import { User, Profile, Portfolio, CastingCall, Application, Inquiry, Notification, Message, SubscriptionPlan, Settings, Event, Testimonial } from '../models/index.js';
+import { User, Profile, Portfolio, CastingCall, Application, Inquiry, Notification, Message, SubscriptionPlan, Settings, Event, Testimonial, ProfileEdit } from '../models/index.js';
+import { ownProfileView } from '../services/profileEdits.js';
 import { publicUser } from '../data/db.js';
 import bcrypt from 'bcryptjs';
 import nodemailer from 'nodemailer';
@@ -361,36 +362,27 @@ export async function bootstrap(_req, res) {
       });
     }
 
-    const profiles = await Profile.find(
-      user ? { $or: [{ status: 'approved' }, { userId: user.id }] } : { status: 'approved' }
-    ).lean();
+    const profiles = await Profile.find({ status: 'approved' }).lean();
     const profileIds = profiles.map(p => p._id);
 
-    const portfolio = await Portfolio.find({ profileId: { $in: profileIds } }).lean();
+    const portfolio = await Portfolio.find({ profileId: { $in: profileIds }, visible: { $ne: false } }).lean();
     const casting = await CastingCall.find({ status: 'open' }).lean();
     const events = await Event.find({ visible: true, status: 'active' }).sort({ order: 1, createdAt: -1 }).lean();
 
-    const notifications = user
-      ? await Notification.find({ targetRole: { $in: ['all', user.role] } }).lean()
-      : [];
-    const messages = user
-      ? await Message.find({ toUserId: { $in: ['all', user.role, String(user.id)] } }).lean()
-      : [];
-    const applications = user
-      ? await Application.find({ userId: user.id }).lean()
-      : [];
     const testimonials = await Testimonial.find({ visible: true }).sort({ order: 1 }).lean();
+    const myProfile = user?.role === 'talent' ? await ownProfileView(user.id) : null;
 
     return res.json({
       profiles: profiles.map(r => ({ ...r, id: r._id })),
       portfolio: portfolio.map(r => ({ ...r, id: r._id })),
       casting: casting.map(r => ({ ...r, id: r._id })),
       events: events.map(r => ({ ...r, id: r._id })),
-      applications: applications.map(r => ({ ...r, id: r._id })),
+      applications: [],
       plans: mappedPlans,
-      notifications: notifications.map(r => ({ ...r, id: r._id })),
-      messages: messages.map(r => ({ ...r, id: r._id })),
+      notifications: [],
+      messages: [],
       testimonials: testimonials.map(r => ({ ...r, id: r._id })),
+      ...(myProfile ? { myProfile } : {}),
       branding: settings.branding,
       banners: settings.banners,
       pages: settings.pages || {},
@@ -409,10 +401,12 @@ export async function adminStats(req, res) {
     const openCastingCount = await CastingCall.countDocuments({ status: 'open' });
     const applicationCount = await Application.countDocuments();
     const newInquiryCount = await Inquiry.countDocuments({ status: 'new' });
+    const pendingEdits = await ProfileEdit.countDocuments({ status: 'pending' });
     res.json({
       users: userCount,
       featured: featuredCount,
       pending: pendingCount,
+      pendingEdits,
       openCasting: openCastingCount,
       applications: applicationCount,
       newInquiries: newInquiryCount,

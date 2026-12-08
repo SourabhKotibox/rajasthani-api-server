@@ -4,6 +4,9 @@ const userSchema = new mongoose.Schema({
   email: { type: String, required: true, unique: true },
   fullName: { type: String, required: true },
   role: { type: String, enum: ['admin', 'talent'], default: 'talent' },
+  // Omitted on legacy documents. Login derives it from the profile, and startup backfill stores it.
+  // New registrations must set this explicitly to 'pending'.
+  accountStatus: { type: String, enum: ['pending', 'active', 'rejected'] },
   password: { type: String, required: true },
   planId: { type: mongoose.Schema.Types.ObjectId, ref: 'SubscriptionPlan' }
 });
@@ -23,10 +26,30 @@ const profileSchema = new mongoose.Schema({
   instagramUrl: String,
   youtubeUrl: String,
   imdbUrl: String,
+  gender: String,
+  age: Number,
+  phone: String,
+  height: Number,
+  website: String,
   status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
   isFeatured: { type: Boolean, default: false }
 });
 export const Profile = mongoose.model('Profile', profileSchema);
+
+const profileEditSchema = new mongoose.Schema({
+  profileId: { type: mongoose.Schema.Types.ObjectId, ref: 'Profile', required: true },
+  userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  proposed: { type: mongoose.Schema.Types.Mixed, required: true },
+  reviewNote: String,
+  reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  reviewedAt: Date,
+  createdAt: { type: Date, default: Date.now },
+  updatedAt: { type: Date, default: Date.now },
+});
+profileEditSchema.index({ userId: 1, status: 1 });
+profileEditSchema.index({ status: 1, updatedAt: -1 });
+export const ProfileEdit = mongoose.model('ProfileEdit', profileEditSchema);
 
 const portfolioSchema = new mongoose.Schema({
   profileId: { type: mongoose.Schema.Types.ObjectId, ref: 'Profile' },
@@ -66,6 +89,7 @@ const applicationSchema = new mongoose.Schema({
   accountPaymentId: String, // Payment for account creation
   applicationPaymentId: String, // Payment for casting application
   paymentId: String, // Legacy field for backward compatibility
+  photoUrl: String, // Casting headshot; not copied onto the public profile
   status: { type: String, enum: ['submitted', 'shortlisted', 'rejected'], default: 'submitted' },
   createdAt: { type: Date, default: Date.now }
 });

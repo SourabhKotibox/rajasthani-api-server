@@ -1,4 +1,16 @@
 import { Portfolio, Profile } from '../models/index.js';
+import { TALENT_WRITE_FORBIDDEN_MESSAGE } from '../services/approval.js';
+
+function rejectTalentWrite(user, res) {
+  if (!user || user.role !== 'admin') {
+    res.status(403).json({
+      error: TALENT_WRITE_FORBIDDEN_MESSAGE,
+      code: 'talent_write_forbidden',
+    });
+    return true;
+  }
+  return false;
+}
 
 const DEFAULT_IMG = 'https://images.unsplash.com/photo-1485846234645-a62644f84728?w=900&auto=format&fit=crop';
 
@@ -13,6 +25,11 @@ export async function listPortfolio(req, res) {
     }
     if (!req.user || req.user.role !== 'admin') {
       query.visible = true;
+      const approvedIds = await Profile.find({ status: 'approved' }).distinct('_id');
+      if (query.profileId && !approvedIds.some((id) => String(id) === String(query.profileId))) {
+        return res.json([]);
+      }
+      if (!query.profileId) query.profileId = { $in: approvedIds };
     }
     
     const rows = await Portfolio.find(query).sort({ _id: -1 }).lean();
@@ -27,13 +44,9 @@ export async function createPortfolio(req, res) {
   try {
     const user = req.user;
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
-    
-    let profileId = req.body.profileId;
-    if (user.role !== 'admin') {
-      const profile = await Profile.findOne({ userId: user.id });
-      if (!profile) return res.status(400).json({ error: 'Create profile first' });
-      profileId = profile._id;
-    }
+    if (rejectTalentWrite(user, res)) return;
+
+    const profileId = req.body.profileId;
 
     const payload = {
       ...req.body,
@@ -54,18 +67,12 @@ export async function updatePortfolio(req, res) {
     const user = req.user;
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
+    if (rejectTalentWrite(user, res)) return;
+
     const existing = await Portfolio.findById(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Entry not found' });
-    
-    if (user.role !== 'admin') {
-      const profile = await Profile.findOne({ userId: user.id });
-      if (!profile || String(existing.profileId) !== String(profile._id)) {
-        return res.status(403).json({ error: 'Forbidden' });
-      }
-    }
-    
+
     const next = { ...req.body };
-    if (user.role !== 'admin') delete next.profileId; // Do not allow changing profileId
     
     const updated = await Portfolio.findByIdAndUpdate(req.params.id, next, { new: true }).lean();
     res.json({ ...updated, id: updated._id });
@@ -79,16 +86,11 @@ export async function deletePortfolio(req, res) {
     const user = req.user;
     if (!user) return res.status(401).json({ error: 'Unauthorized' });
 
+    if (rejectTalentWrite(user, res)) return;
+
     const existing = await Portfolio.findById(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Entry not found' });
-    
-    if (user.role !== 'admin') {
-      const profile = await Profile.findOne({ userId: user.id });
-      if (!profile || String(existing.profileId) !== String(profile._id)) {
-        return res.status(403).json({ error: 'Forbidden' });
-      }
-    }
-    
+
     await Portfolio.findByIdAndDelete(req.params.id);
     res.json({ ok: true });
   } catch (err) {
